@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Petualangan Sudut</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Nunito:wght@600;800;900&display=swap');
+
+        :root {
+            --primary: #4ade80;
+            --primary-shadow: #22c55e;
+            --secondary: #fcd34d;
+            --secondary-shadow: #fbbf24;
+            --text-main: #1e3a8a;
+        }
+
+        body {
+            /* Font ramah anak sebagai fallback jika Comic Sans tidak ada */
+            font-family: 'Comic Sans MS', 'Nunito', 'Chalkboard SE', sans-serif;
+            background-color: #bae6fd;
+            color: var(--text-main);
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* Container utama game */
+        #game-container {
+            max-width: 480px;
+            margin: 0 auto;
+            min-height: 100vh;
+            background: linear-gradient(180deg, #e0f2fe 0%, #bae6fd 100%);
+            position: relative;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        /* Tombol gaya game anak-anak */
+        .btn-game {
+            background-color: var(--secondary);
+            border-bottom: 4px solid var(--secondary-shadow);
+            border-radius: 9999px;
+            padding: 12px 24px;
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #b45309;
+            transition: all 0.1s;
+            text-align: center;
+            cursor: pointer;
+            display: inline-block;
+        }
+        .btn-game:active {
+            transform: translateY(4px);
+            border-bottom-width: 0px;
+            margin-bottom: 4px;
+        }
+
+        .btn-option {
+            background-color: white;
+            border: 3px solid #60a5fa;
+            border-bottom: 6px solid #3b82f6;
+            border-radius: 16px;
+            padding: 16px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            color: #1e40af;
+            transition: all 0.1s;
+            width: 100%;
+            margin-bottom: 12px;
+            cursor: pointer;
+        }
+        .btn-option:active {
+            transform: translateY(3px);
+            border-bottom-width: 3px;
+            margin-bottom: 15px;
+        }
+        
+        .btn-option.correct {
+            background-color: #bbf7d0;
+            border-color: #22c55e;
+            border-bottom-color: #16a34a;
+            color: #166534;
+        }
+        .btn-option.wrong {
+            background-color: #fecaca;
+            border-color: #ef4444;
+            border-bottom-color: #dc2626;
+            color: #991b1b;
+        }
+
+        /* Animasi Mengambang */
+        .floating {
+            animation: float 3s ease-in-out infinite;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-10px); }
+            100% { transform: translateY(0px); }
+        }
+
+        /* Peta Level */
+        .map-node {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: bold;
+            position: absolute;
+            z-index: 10;
+            cursor: pointer;
+            transition: transform 0.2s;
+            border: 4px solid white;
+        }
+        .map-node:hover {
+            transform: scale(1.1);
+        }
+        .node-locked {
+            background-color: #9ca3af;
+            color: #4b5563;
+            border-color: #6b7280;
+            cursor: not-allowed;
+        }
+        .node-unlocked {
+            background-color: var(--secondary);
+            color: #b45309;
+            box-shadow: 0 4px 0 var(--secondary-shadow);
+            animation: pulse 2s infinite;
+        }
+        .node-completed {
+            background-color: var(--primary);
+            color: white;
+            box-shadow: 0 4px 0 var(--primary-shadow);
+        }
+        @keyframes pulse {
+            0% { box-shadow: 0 4px 0 var(--secondary-shadow), 0 0 0 0 rgba(251, 191, 36, 0.7); }
+            70% { box-shadow: 0 4px 0 var(--secondary-shadow), 0 0 0 15px rgba(251, 191, 36, 0); }
+            100% { box-shadow: 0 4px 0 var(--secondary-shadow), 0 0 0 0 rgba(251, 191, 36, 0); }
+        }
+
+        .screen {
+            display: none;
+            padding: 20px;
+            height: 100%;
+            flex-direction: column;
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* SVG Jalur Peta */
+        #map-paths {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .modal-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 50;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 24px;
+            text-align: center;
+            width: 80%;
+            border: 4px solid #60a5fa;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        @keyframes popIn {
+            from { transform: scale(0.5); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* Spinner AI */
+        .ai-spinner {
+            border: 4px solid rgba(255,255,255,0.3);
+            border-radius: 50%;
+            border-top: 4px solid white;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Ilustrasi Sudut Sederhana */
+        .angle-illustration {
+            width: 150px;
+            height: 150px;
+            margin: 0 auto 20px;
+            position: relative;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    
+    <!-- SCREEN 1: OPENING -->
+    <div id="screen-opening" class="screen active justify-center items-center text-center">
+        <h1 class="text-4xl font-black text-blue-600 mb-2 drop-shadow-md floating" style="line-height: 1.2;">PETUALANGAN<br>SUDUT</h1>
+        <div class="text-6xl mb-6 floating" style="animation-delay: 0.5s;">🗺️🧭</div>
+        
+        <div class="bg-white/80 p-4 rounded-2xl border-4 border-blue-200 mb-6 w-full shadow-sm">
+            <p class="text-sm font-bold text-gray-500 uppercase tracking-wide">Materi:</p>
+            <p class="text-lg font-bold text-blue-800 mb-2">Mengenal Jenis-jenis Sudut</p>
+            
+            <div class="flex justify-between text-xs font-bold text-gray-600 mt-4 border-t-2 border-dashed border-gray-300 pt-2">
+                <div>👨‍💻 Dibuat Oleh: Pengembang Edukasi</div>
+                <div>🏫 Sekolah: SDN Cerdas Bangsa</div>
+            </div>
+        </div>
+
+        <div class="bg-yellow-100 p-4 rounded-2xl border-4 border-yellow-300 mb-8 w-full">
+            <h3 class="font-bold text-yellow-800 mb-1">Cara Bermain:</h3>
+            <p class="text-sm text-yellow-900">Jadilah penjelajah hebat! Buka jalan di peta dengan menjawab pertanyaan tentang jenis sudut. Kumpulkan skor tertinggimu!</p>
+        </div>
+
+        <button onclick="startGame()" class="btn-game text-xl w-full max-w-xs shadow-lg">🚀 Mulai Game</button>
+    </div>
+
+    <!-- SCREEN 2: MAP ADVENTURE -->
+    <div id="screen-map" class="screen">
+        <div class="flex justify-between items-center mb-4 z-20 relative bg-white/70 p-3 rounded-xl shadow-sm border-2 border-blue-200">
+            <h2 class="text-xl font-bold text-blue-800">Peta Penjelajahan</h2>
+            <div class="font-bold text-green-600 text-lg flex items-center gap-1">
+                ⭐ <span id="map-score">0</span>
+            </div>
+        </div>
+
+        <div class="relative flex-1 z-10" id="map-area">
+            <svg id="map-paths"></svg>
+            <!-- Nodes will be generated by JS -->
+        </div>
+    </div>
+
+    <!-- SCREEN 3: CHALLENGE (LEVEL) -->
+    <div id="screen-level" class="screen relative">
+        <button onclick="showScreen('screen-map')" class="absolute top-4 left-4 z-20 text-gray-500 hover:text-gray-800 font-bold bg-white p-2 rounded-full shadow">
+            ⬅️ Peta
+        </button>
+
+        <div class="text-center mt-12 mb-6">
+            <div class="inline-block bg-blue-100 text-blue-800 font-bold px-4 py-1 rounded-full mb-3 border-2 border-blue-300" id="level-badge">
+                Level 1
+            </div>
+            <h2 class="text-2xl font-bold text-gray-800 leading-snug" id="question-text">Pertanyaan akan muncul di sini?</h2>
+        </div>
+
+        <!-- Visual / Ilustrasi Soal -->
+        <div id="illustration-container" class="bg-white rounded-3xl p-6 shadow-inner border-4 border-gray-100 mb-6 flex justify-center items-center">
+            <!-- SVG / Emoji insert by JS -->
+        </div>
+
+        <div id="options-container" class="flex-1 flex flex-col justify-end pb-4">
+            <!-- Options inserted by JS -->
+        </div>
+    </div>
+
+    <!-- MODAL FEEDBACK -->
+    <div id="feedback-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div id="feedback-icon" class="text-6xl mb-4">✨</div>
+            <h2 id="feedback-title" class="text-2xl font-black mb-2 text-green-600">Jawaban Benar!</h2>
+            <p id="feedback-message" class="text-gray-600 mb-6 font-semibold">Kamu mendapat +10 Poin!</p>
+            <button onclick="nextLevelAction()" class="btn-game w-full" id="btn-next-action">Lanjut Peta 🗺️</button>
+        </div>
+    </div>
+
+    <!-- SCREEN 4: RESULT -->
+    <div id="screen-result" class="screen justify-center items-center text-center">
+        <div class="text-7xl mb-4 floating">🏆</div>
+        <h1 class="text-4xl font-black text-blue-600 mb-2">Petualangan<br>Selesai!</h1>
+        
+        <div class="bg-white p-6 rounded-3xl border-4 border-yellow-300 my-6 shadow-lg w-full max-w-xs">
+            <p class="text-gray-500 font-bold uppercase">Total Skor Kamu</p>
+            <p class="text-6xl font-black text-yellow-500 drop-shadow-sm my-2" id="final-score">0</p>
+            <p class="text-green-600 font-bold" id="final-message">Luar Biasa!</p>
+        </div>
+
+        <!-- FITUR AI GEMINI -->
+        <div class="bg-purple-100 p-4 rounded-3xl border-4 border-purple-300 mb-6 w-full max-w-xs shadow-md">
+            <h3 class="font-bold text-purple-800 mb-2">Tantangan Spesial AI ✨</h3>
+            <p class="text-xs text-purple-700 mb-3">Ketik tema kesukaanmu (misal: Dinosaurus, Robot), Guru AI akan meracik soal sudut yang unik secara instan!</p>
+            <input type="text" id="ai-theme-input" placeholder="Masukkan tema..." class="w-full p-3 mb-3 rounded-xl border-2 border-purple-200 text-center text-sm font-bold focus:outline-none focus:border-purple-500">
+            <button onclick="generateAIChallenge()" class="btn-game w-full !bg-purple-500 !border-purple-700 !text-white text-sm">✨ Buat Soal AI</button>
+        </div>
+
+        <button onclick="resetGame()" class="btn-game text-xl w-full max-w-xs shadow-lg mt-4">🔄 Main Lagi</button>
+    </div>
+
+    <!-- MODAL LOADING AI -->
+    <div id="ai-loading-modal" class="modal-overlay">
+        <div class="modal-content !bg-purple-600 !border-purple-800 text-white">
+            <div id="ai-spinner-container" class="ai-spinner"></div>
+            <h2 class="text-xl font-black mb-2" id="ai-loading-title">Guru AI Sedang Berpikir ✨</h2>
+            <p class="text-purple-100 text-sm mb-4" id="ai-loading-message">Meracik soal sudut yang paling seru untukmu...</p>
+            <button onclick="closeAiModal()" id="btn-close-ai-modal" class="btn-game !bg-white !text-purple-700 hidden w-full text-sm">Tutup</button>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // --- DATA GAME & MATERI ---
+    const levelsData = [
+        {
+            id: 1,
+            question: "Jarum jam menunjukkan pukul 09.00 tepat. Jenis sudut apakah yang dibentuk oleh kedua jarum jam tersebut?",
+            illustration: `<svg viewBox="0 0 100 100" class="w-32 h-32"><circle cx="50" cy="50" r="45" fill="white" stroke="#3b82f6" stroke-width="4"/><line x1="50" y1="50" x2="50" y2="20" stroke="#1e3a8a" stroke-width="6" stroke-linecap="round"/><line x1="50" y1="50" x2="20" y2="50" stroke="#1e3a8a" stroke-width="4" stroke-linecap="round"/><path d="M 40 50 L 40 40 L 50 40" fill="none" stroke="#ef4444" stroke-width="3"/></svg>`,
+            options: ["Sudut Lancip", "Sudut Siku-siku", "Sudut Tumpul", "Sudut Lurus"],
+            correctIndex: 1,
+            feedbackBenar: "Hebat! Sudut yang besarnya tepat 90 derajat disebut sudut siku-siku.",
+            feedbackSalah: "Wah, kurang tepat. Coba perhatikan, garisnya tegak lurus membentuk 90 derajat. Itu adalah ciri Sudut Siku-siku."
+        },
+        {
+            id: 2,
+            question: "Ujung dari potongan pizza ini sangat tajam dan besarnya kurang dari 90 derajat. Sudut apakah ini?",
+            illustration: `<div class="text-8xl transform -rotate-45">🍕</div><div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 mt-4 ml-6 text-red-500 font-bold text-3xl">↙️</div>`,
+            options: ["Sudut Siku-siku", "Sudut Refleks", "Sudut Tumpul", "Sudut Lancip"],
+            correctIndex: 3,
+            feedbackBenar: "Tepat sekali! Sudut yang besarnya kurang dari 90 derajat adalah sudut lancip.",
+            feedbackSalah: "Belum tepat. Sudut yang tajam dan lebih kecil dari siku-siku (kurang dari 90 derajat) disebut Sudut Lancip."
+        },
+        {
+            id: 3,
+            question: "Atap rumah adat ini memiliki sudut yang lebar di bagian atasnya. Besarnya lebih dari 90 derajat tapi kurang dari 180 derajat.",
+            illustration: `<svg viewBox="0 0 100 100" class="w-32 h-32"><path d="M 10 70 L 50 30 L 90 70" fill="none" stroke="#b45309" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/><path d="M 40 40 A 15 15 0 0 1 60 40" fill="none" stroke="#ef4444" stroke-width="4"/><rect x="20" y="70" width="60" height="20" fill="#fcd34d"/></svg>`,
+            options: ["Sudut Tumpul", "Sudut Lurus", "Sudut Lancip", "Sudut Siku-siku"],
+            correctIndex: 0,
+            feedbackBenar: "Pintar! Sudut yang lebar (antara 90 - 180 derajat) adalah sudut tumpul.",
+            feedbackSalah: "Sayang sekali. Sudut yang lebih besar dari siku-siku namun tidak lurus disebut Sudut Tumpul."
+        },
+        {
+            id: 4,
+            question: "Penggaris ini membentuk sebuah garis lurus. Berapa besar sudut lurus dan apa namanya?",
+            illustration: `<svg viewBox="0 0 100 100" class="w-40 h-32"><rect x="5" y="40" width="90" height="20" fill="#60a5fa" rx="2"/><line x1="5" y1="50" x2="95" y2="50" stroke="#1e3a8a" stroke-width="2" stroke-dasharray="4"/><path d="M 30 50 A 20 20 0 0 1 70 50" fill="none" stroke="#ef4444" stroke-width="4"/></svg>`,
+            options: ["180 derajat, Sudut Lurus", "90 derajat, Sudut Siku-siku", "360 derajat, Sudut Penuh", "100 derajat, Sudut Tumpul"],
+            correctIndex: 0,
+            feedbackBenar: "Sempurna! Garis lurus memiliki sudut sebesar 180 derajat.",
+            feedbackSalah: "Ups! Garis yang benar-benar lurus membentuk sudut setengah lingkaran, yaitu 180 derajat (Sudut Lurus)."
+        },
+        {
+            id: 5,
+            question: "Strategi Penjelajah: Untuk menemukan harta karun, kamu harus berbelok membentuk sudut antara 90 hingga 180 derajat. Belokan apa yang kamu pilih?",
+            illustration: `<div class="text-7xl">🧭💎</div>`,
+            options: ["Belokan Lancip", "Belokan Siku-siku", "Belokan Tumpul", "Belokan Lurus"],
+            correctIndex: 2,
+            feedbackBenar: "Strategimu luar biasa! Kamu memahami bahwa sudut antara 90-180 derajat adalah sudut tumpul. Harta karun ditemukan!",
+            feedbackSalah: "Coba urutan logikamu lagi ya. Sudut di antara 90 dan 180 derajat disebut Sudut Tumpul."
+        }
+    ];
+
+    // --- STATE GAME ---
+    let currentUnlockedLevel = 1; // Level tertinggi yang terbuka (1-5)
+    let activeLevelIndex = 0;     // Level yang sedang dimainkan (0-4)
+    let score = 0;
+    const SCORE_PER_LEVEL = 20;
+    let completedLevels = [];     // Array ID level yang sudah dijawab
+
+    // Posisi Peta (X, Y) dalam persen relatif terhadap map-area
+    const mapPositions = [
+        { x: 50, y: 85 }, // Level 1 (Bawah)
+        { x: 20, y: 65 }, // Level 2
+        { x: 80, y: 45 }, // Level 3
+        { x: 30, y: 25 }, // Level 4
+        { x: 50, y: 5 }   // Level 5 (Atas/Finish)
+    ];
+
+    // --- FUNGSI UTAMA ---
+
+    function showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    }
+
+    function startGame() {
+        showScreen('screen-map');
+        renderMap();
+    }
+
+    function renderMap() {
+        document.getElementById('map-score').innerText = score;
+        const mapArea = document.getElementById('map-area');
+        
+        // Hapus node lama (kecuali SVG)
+        const oldNodes = mapArea.querySelectorAll('.map-node');
+        oldNodes.forEach(node => node.remove());
+
+        const svg = document.getElementById('map-paths');
+        svg.innerHTML = ''; // Bersihkan garis
+        
+        // Buat Node dan Garis
+        for (let i = 0; i < levelsData.length; i++) {
+            const pos = mapPositions[i];
+            
+            // Gambar Garis ke node berikutnya (jika ada)
+            if (i < levelsData.length - 1) {
+                const nextPos = mapPositions[i+1];
+                const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+                line.setAttribute('x1', `${pos.x}%`);
+                line.setAttribute('y1', `${pos.y}%`);
+                line.setAttribute('x2', `${nextPos.x}%`);
+                line.setAttribute('y2', `${nextPos.y}%`);
+                
+                // Styling garis
+                line.setAttribute('stroke', (i + 1 < currentUnlockedLevel) ? '#4ade80' : '#d1d5db');
+                line.setAttribute('stroke-width', '6');
+                line.setAttribute('stroke-dasharray', '8, 8');
+                svg.appendChild(line);
+            }
+
+            // Buat Node (Tombol Level)
+            const node = document.createElement('div');
+            node.className = 'map-node shadow-lg';
+            node.style.left = `calc(${pos.x}% - 30px)`; // Center node (width 60px)
+            node.style.top = `calc(${pos.y}% - 30px)`;
+            node.innerText = i + 1;
+
+            // Status Node
+            const levelId = levelsData[i].id;
+            if (completedLevels.includes(levelId)) {
+                node.classList.add('node-completed');
+                node.innerHTML = '✔️';
+            } else if (i + 1 === currentUnlockedLevel) {
+                node.classList.add('node-unlocked');
+                node.onclick = () => loadLevel(i);
+            } else if (i + 1 > currentUnlockedLevel) {
+                node.classList.add('node-locked');
+            } else {
+                // Skenario fallback jika sudah lewat tapi belum masuk completed (harusnya tidak terjadi)
+                node.classList.add('node-completed');
+                node.onclick = () => loadLevel(i); 
+            }
+
+            mapArea.appendChild(node);
+        }
+    }
+
+    function loadLevel(index) {
+        activeLevelIndex = index;
+        const levelData = levelsData[index];
+        
+        document.getElementById('level-badge').innerText = `Level ${levelData.id}`;
+        document.getElementById('question-text').innerText = levelData.question;
+        document.getElementById('illustration-container').innerHTML = levelData.illustration;
+        
+        const optionsContainer = document.getElementById('options-container');
+        optionsContainer.innerHTML = '';
+        
+        levelData.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            btn.innerText = opt;
+            btn.onclick = () => checkAnswer(i, btn);
+            optionsContainer.appendChild(btn);
+        });
+
+        showScreen('screen-level');
+    }
+
+    function checkAnswer(selectedIndex, btnElement) {
+        // Matikan semua tombol agar tidak diklik dua kali
+        const allBtns = document.querySelectorAll('.btn-option');
+        allBtns.forEach(b => b.style.pointerEvents = 'none');
+
+        const levelData = levelsData[activeLevelIndex];
+        const isCorrect = (selectedIndex === levelData.correctIndex);
+
+        if (isCorrect) {
+            btnElement.classList.add('correct');
+            score += SCORE_PER_LEVEL;
+            showFeedback(true, levelData.feedbackBenar);
+        } else {
+            btnElement.classList.add('wrong');
+            // Tunjukkan yang benar
+            allBtns[levelData.correctIndex].classList.add('correct');
+            showFeedback(false, levelData.feedbackSalah);
+        }
+
+        // Tandai level ini sudah diselesaikan
+        if (!completedLevels.includes(levelData.id)) {
+            completedLevels.push(levelData.id);
+        }
+
+        // Buka level berikutnya sesuai instruksi: "lanjut ke tantangan berikutnya" (walau salah)
+        if (currentUnlockedLevel === levelData.id && currentUnlockedLevel < levelsData.length) {
+            currentUnlockedLevel++;
+        }
+    }
+
+    function showFeedback(isCorrect, message) {
+        const modal = document.getElementById('feedback-modal');
+        const icon = document.getElementById('feedback-icon');
+        const title = document.getElementById('feedback-title');
+        const msg = document.getElementById('feedback-message');
+        const btn = document.getElementById('btn-next-action');
+
+        if (isCorrect) {
+            icon.innerText = '🌟';
+            title.innerText = 'Jawaban Benar!';
+            title.className = 'text-2xl font-black mb-2 text-green-600';
+            msg.innerText = `${message} (+${SCORE_PER_LEVEL} Poin)`;
+        } else {
+            icon.innerText = '💡';
+            title.innerText = 'Mari Refleksi';
+            title.className = 'text-2xl font-black mb-2 text-orange-500';
+            msg.innerText = message + " (Tidak ada tambahan poin)";
+        }
+
+        // Cek jika ini level terakhir
+        if (activeLevelIndex === levelsData.length - 1) {
+            btn.innerText = "Lihat Hasil Akhir 🏆";
+        } else {
+            btn.innerText = "Lanjut Peta 🗺️";
+        }
+
+        setTimeout(() => {
+            modal.style.display = 'flex';
+        }, 800); // Delay sedikit agar pemain melihat warna tombol berubah
+    }
+
+    function nextLevelAction() {
+        document.getElementById('feedback-modal').style.display = 'none';
+        
+        if (typeof isAiMode !== 'undefined' && isAiMode) {
+            isAiMode = false;
+            document.getElementById('level-badge').className = "inline-block bg-blue-100 text-blue-800 font-bold px-4 py-1 rounded-full mb-3 border-2 border-blue-300";
+            showScreen('screen-result');
+            return;
+        }
+
+        if (activeLevelIndex === levelsData.length - 1) {
+            endGame();
+        } else {
+            showScreen('screen-map');
+            renderMap();
+        }
+    }
+
+    function endGame() {
+        showScreen('screen-result');
+        document.getElementById('final-score').innerText = score;
+        
+        const msg = document.getElementById('final-message');
+        if (score === levelsData.length * SCORE_PER_LEVEL) {
+            msg.innerText = "Sempurna! Kamu adalah Master Sudut!";
+            msg.className = "text-xl font-bold text-green-600";
+        } else if (score > 0) {
+            msg.innerText = "Kerja bagus! Teruslah berlatih agar makin hebat.";
+            msg.className = "text-xl font-bold text-blue-600";
+        } else {
+            msg.innerText = "Jangan menyerah, ayo coba pelajari lagi tentang sudut dan main lagi!";
+            msg.className = "text-xl font-bold text-orange-500";
+        }
+    }
+
+    function resetGame() {
+        score = 0;
+        currentUnlockedLevel = 1;
+        completedLevels = [];
+        activeLevelIndex = 0;
+        showScreen('screen-opening');
+    }
+
+    // --- FITUR GEMINI AI ---
+    const apiKey = ""; // Disediakan otomatis oleh lingkungan eksekusi
+    let isAiMode = false;
+    let currentAiData = null;
+
+    // Fungsi retry eksponensial untuk memastikan panggilan API stabil
+    async function fetchWithRetry(url, options, maxRetries = 5) {
+        const delays = [1000, 2000, 4000, 8000, 16000];
+        for (let i = 0; i < maxRetries; i++) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return await response.json();
+            } catch (error) {
+                if (i === maxRetries - 1) throw error;
+                await new Promise(resolve => setTimeout(resolve, delays[i]));
+            }
+        }
+    }
+
+    async function generateAIChallenge() {
+        const theme = document.getElementById('ai-theme-input').value.trim() || 'Taman Bermain';
+        
+        // Tampilkan Modal Loading
+        const modal = document.getElementById('ai-loading-modal');
+        document.getElementById('ai-spinner-container').style.display = 'block';
+        document.getElementById('ai-loading-title').innerText = "Guru AI Sedang Berpikir";
+        document.getElementById('ai-loading-message').innerText = `Meracik soal bertema "${theme}"...`;
+        document.getElementById('btn-close-ai-modal').classList.add('hidden');
+        modal.style.display = 'flex';
+
+        const prompt = `Buatkan 1 soal pilihan ganda tentang jenis-jenis sudut (Lancip, Siku-siku, Tumpul, atau Lurus) untuk anak Sekolah Dasar (SD). Tema soal: ${theme}. Buat pertanyaannya imajinatif. Berikan juga ilustrasi berupa 1 atau 2 emoji besar yang berkaitan dengan tema.`;
+
+        const requestBody = {
+            contents: [{ parts: [{ text: prompt }] }],
+            systemInstruction: { parts: [{ text: "Kamu adalah guru matematika SD yang ramah. Hasilkan jawaban hanya dalam format JSON yang diminta tanpa tambahan teks lain." }] },
+            generationConfig: {
+                responseMimeType: "application/json",
+                responseSchema: {
+                    type: "OBJECT",
+                    properties: {
+                        question: { type: "STRING", description: "Soal pertanyaan matematika tentang sudut" },
+                        illustrationEmoji: { type: "STRING", description: "1-2 emoji besar sebagai ilustrasi" },
+                        options: { type: "ARRAY", items: { type: "STRING" }, description: "4 pilihan jawaban" },
+                        correctIndex: { type: "INTEGER", description: "Indeks (0-3) jawaban yang benar" },
+                        feedbackBenar: { type: "STRING", description: "Pesan pujian ceria untuk jawaban benar" },
+                        feedbackSalah: { type: "STRING", description: "Pesan semangat dan penjelasan jika jawaban salah" }
+                    },
+                    required: ["question", "illustrationEmoji", "options", "correctIndex", "feedbackBenar", "feedbackSalah"]
+                }
+            }
+        };
+
+        try {
+            const result = await fetchWithRetry(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(requestBody)
+            });
+
+            currentAiData = JSON.parse(result.candidates[0].content.parts[0].text);
+            modal.style.display = 'none';
+            loadAILevel();
+        } catch (error) {
+            console.error("AI Error:", error);
+            document.getElementById('ai-spinner-container').style.display = 'none';
+            document.getElementById('ai-loading-title').innerText = "Waduh! 😔";
+            document.getElementById('ai-loading-message').innerText = "Guru AI sedang beristirahat. Periksa koneksimu dan coba lagi nanti ya!";
+            document.getElementById('btn-close-ai-modal').classList.remove('hidden');
+        }
+    }
+
+    function closeAiModal() {
+        document.getElementById('ai-loading-modal').style.display = 'none';
+    }
+
+    function loadAILevel() {
+        isAiMode = true;
+        
+        // Sesuaikan gaya untuk level AI
+        document.getElementById('level-badge').innerText = `Tantangan Spesial AI`;
+        document.getElementById('level-badge').className = "inline-block bg-purple-100 text-purple-800 font-bold px-4 py-1 rounded-full mb-3 border-2 border-purple-300";
+        document.getElementById('question-text').innerText = currentAiData.question;
+        
+        // Gunakan emoji dari AI sebagai ilustrasi
+        document.getElementById('illustration-container').innerHTML = `<div class="text-8xl floating">${currentAiData.illustrationEmoji}</div>`;
+        
+        const optionsContainer = document.getElementById('options-container');
+        optionsContainer.innerHTML = '';
+        
+        currentAiData.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            // Berikan sedikit gaya tambahan agar terlihat berbeda
+            btn.style.borderColor = '#c084fc';
+            btn.style.borderBottomColor = '#9333ea';
+            btn.style.color = '#6b21a8';
+            
+            btn.innerText = opt;
+            btn.onclick = () => checkAIAnswer(i, btn);
+            optionsContainer.appendChild(btn);
+        });
+
+        showScreen('screen-level');
+    }
+
+    function checkAIAnswer(selectedIndex, btnElement) {
+        const allBtns = document.querySelectorAll('.btn-option');
+        allBtns.forEach(b => b.style.pointerEvents = 'none');
+
+        const isCorrect = (selectedIndex === currentAiData.correctIndex);
+
+        if (isCorrect) {
+            btnElement.classList.add('correct');
+            showAIFeedback(true, currentAiData.feedbackBenar);
+        } else {
+            btnElement.classList.add('wrong');
+            allBtns[currentAiData.correctIndex].classList.add('correct');
+            showAIFeedback(false, currentAiData.feedbackSalah);
+        }
+    }
+
+    function showAIFeedback(isCorrect, message) {
+        const modal = document.getElementById('feedback-modal');
+        const icon = document.getElementById('feedback-icon');
+        const title = document.getElementById('feedback-title');
+        const msg = document.getElementById('feedback-message');
+        const btn = document.getElementById('btn-next-action');
+
+        if (isCorrect) {
+            icon.innerText = '🎉';
+            title.innerText = 'Jawaban Jenius!';
+            title.className = 'text-2xl font-black mb-2 text-purple-600';
+            msg.innerText = message + " (+50 Poin Ekstra!)";
+            score += 50;
+            document.getElementById('final-score').innerText = score; // Update UI langsung
+        } else {
+            icon.innerText = '💡';
+            title.innerText = 'Hampir Saja!';
+            title.className = 'text-2xl font-black mb-2 text-orange-500';
+            msg.innerText = message;
+        }
+
+        btn.innerText = "Kembali ke Hasil 🏆";
+        
+        setTimeout(() => {
+            modal.style.display = 'flex';
+        }, 800);
+    }
+</script>
+</body>
+</html>
